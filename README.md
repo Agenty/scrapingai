@@ -10,6 +10,8 @@ Node.js client for the [Agenty](https://agenty.com) web scraping API. Load any p
 - Fully typed, ships ESM and CommonJS builds.
 - Retries rate limits and server errors with backoff, and reports the credits each request costs.
 
+**[Read the full documentation](https://agenty.github.io/scrapingai/)**, with every option and examples in Node.js, cURL and Python.
+
 ## Installation
 
 ```bash
@@ -18,7 +20,7 @@ npm install scrapingai
 
 ## Quick start
 
-Get an API key from [cloud.agenty.com/settings/api-keys](https://cloud.agenty.com/settings/api-keys), then:
+[Sign up for Agenty](https://cloud.agenty.com/signup) to get 1,000 free credits (7-day trial, no credit card), create an API key at [cloud.agenty.com/settings/api-keys](https://cloud.agenty.com/settings/api-keys), then:
 
 ```js
 import { ScrapingAI } from 'scrapingai';
@@ -519,6 +521,14 @@ Most ScrapingBee parameters map to an option or method here. Parameters marked "
 
 Only in scrapingai: `pdf()`, `links()`, `redirects()`, `sitemap()`, `emails()`, `parse()`, request mocking with `intercept`, tracker blocking, tablet emulation, hosted screenshot and PDF URLs, rendering inline HTML, and proxies at no extra cost.
 
+## More from Agenty
+
+- [Agenty API reference](https://agenty.com/docs/api) and [all Agenty docs](https://agenty.com/docs)
+- [Online tools](https://agenty.com/tools) built on this API: [website screenshots](https://agenty.com/tools/bulk-website-screenshot), [URL to Markdown](https://agenty.com/tools/bulk-url-to-markdown), [URL to PDF](https://agenty.com/tools/bulk-url-to-pdf), [AI web scraper](https://agenty.com/tools/ai-web-scraper), [link extractor](https://agenty.com/tools/bulk-link-extractor), [redirect checker](https://agenty.com/tools/bulk-redirect-checker) and more
+- [Scraping agents](https://agenty.com/products/scraping-agent) for scheduled, multi-page jobs without code
+- [MCP server](https://agenty.com/mcp) to use the same tools from Claude and other AI assistants
+- [Pricing](https://agenty.com/pricing)
+
 ## Development
 
 ```bash
@@ -526,7 +536,10 @@ npm install
 npm test               # unit tests, plus live tests when AGENTY_API_KEY is set
 npm run test:live      # live tests against scrapingsandbox.com
 npm run build
+npm run docs:dev       # docs site at http://localhost:5173/scrapingai/
 ```
+
+The docs are a [VitePress](https://vitepress.dev) site in `docs/`. Code examples are generated from the SDK: write the Node.js call in an `<!-- example: {...} -->` marker and run `npm run docs:examples` to fill in the Node.js, cURL and Python tabs. CI fails when an example is out of date. Every push to `main` that changes `docs/` deploys the site to GitHub Pages.
 
 Every push to `main` that changes `src/` or `package.json` publishes to npm. If the version in `package.json` is already on npm, the workflow bumps the patch version, commits it, tags it and publishes. To release a minor or major version, change the version in `package.json` yourself, or run the "Publish to npm" workflow by hand and pick the bump.
 
