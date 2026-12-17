@@ -1,56 +1,71 @@
 {
   "name": "scrapingai",
-  "version": "1.0.1",
-  "description": "Build web scraping agents using AI to auto-extract the data from websites",
-  "main": "dist/index.js",
-  "module": "dist/index.m.js",
-  "unpkg": "dist/index.umd.js",
-  "types": "dist/index.d.ts",
-  "scripts": {
-    "build": "rimraf ./dist && microbundle --tsconfig tsconfig.json --no-sourcemap",
-    "dev": "ts-node-dev lib/index.ts",
-    "test": "npx playwright test",
-    "dev-test": "ts-node-dev lib/test.ts"
-  },
+  "version": "2.0.0",
+  "description": "Web scraping API for Node.js: JavaScript rendering, proxies, Markdown for LLMs, AI extraction, CSS scraping, screenshots and PDFs, powered by Agenty",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
   "exports": {
-    "require": "./dist/index.js",
-    "default": "./dist/index.modern.js"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit.test.ts",
+    "test:live": "vitest run tests/sandbox.test.ts",
+    "prepublishOnly": "npm run typecheck && npm run build"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Agenty/scrapingai.git"
   },
   "keywords": [
     "scraping",
-    "crawling",
-    "scraping api",
     "web scraping",
-    "data scraping",
-    "url scraping",
-    "web crawling",
-    "agenty",
-    "webscraper"
+    "scraping api",
+    "scraper",
+    "crawler",
+    "headless browser",
+    "javascript rendering",
+    "proxy",
+    "residential proxy",
+    "markdown",
+    "llm",
+    "ai extraction",
+    "screenshot",
+    "pdf",
+    "scrapingbee alternative",
+    "agenty"
   ],
-  "author": "https://github.com/vickyRathee",
+  "author": "Agenty (https://agenty.com)",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/Agenty/scrapingai/issues"
   },
-  "homepage": "https://agenty.com/",
-  "dependencies": {
-    "axios": "^1.5.1"
-  },
+  "homepage": "https://github.com/Agenty/scrapingai#readme",
   "devDependencies": {
-    "@playwright/test": "^1.38.1",
-    "@types/node": "^20.8.3",
-    "dotenv": "^16.3.1",
-    "microbundle": "^0.15.1",
-    "rimraf": "^5.0.5",
-    "ts-node": "^10.9.1",
-    "ts-node-dev": "^2.0.0",
-    "typescript": "^5.2.2"
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
   }
 }

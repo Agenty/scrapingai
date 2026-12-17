@@ -360,3 +360,7 @@ MigrationBackup/
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# Build output
+dist/
+coverage/
