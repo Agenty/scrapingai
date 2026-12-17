@@ -32,6 +32,9 @@ features:
   - title: CSS and AI extraction
     details: Pull fields with CSS selectors and a compact rule syntax, or describe what you want and let AI return typed JSON.
     link: /reference/scrape
+  - title: Bring your own AI model
+    details: Extract JSON with Claude, OpenAI, Gemini or a local model on your own key, give your agent scraping tools, or load pages as RAG chunks.
+    link: /ai/own-model
   - title: Screenshots and PDFs
     details: Capture full pages, single elements or regions as PNG, JPEG or WebP. Render any URL or your own HTML to PDF.
     link: /reference/screenshots

@@ -45,6 +45,7 @@ If you leave out the key, the client reads it from the `AGENTY_API_KEY` environm
 - [Text and Markdown](#text-and-markdown)
 - [Scrape with CSS selectors](#scrape-with-css-selectors)
 - [Extract data with AI](#extract-data-with-ai)
+- [Use your own AI model, agent tools and RAG](#use-your-own-ai-model-agent-tools-and-rag)
 - [Screenshots](#screenshots)
 - [PDF](#pdf)
 - [Links, redirects, sitemaps and emails](#links-redirects-sitemaps-and-emails)
@@ -159,6 +160,42 @@ const { result } = await client.extract('https://scrapingsandbox.com', {
 ```
 
 Fields can also be objects: `{ price: { type: 'number', description: 'Price in USD without the currency sign' } }`. When a long list doesn't fit in one answer, the API returns the complete items it has and sets `truncated: true`.
+
+## Use your own AI model, agent tools and RAG
+
+`extractWith()` does the same extraction with your own model and key. ScrapingAI loads the page and turns it into Markdown; your model reads it. It costs 5 credits, and your provider bills the model call.
+
+```js
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
+import { fromAnthropic, fromOpenAI } from 'scrapingai';
+
+const { result } = await client.extractWith('https://scrapingsandbox.com', {
+  model: fromAnthropic(new Anthropic()), // or fromOpenAI(new OpenAI(), { model: '...' })
+  fields: { name: 'string', price: 'number' },
+});
+```
+
+`fromOpenAI()` also works with Gemini, OpenRouter, Groq, Ollama and other OpenAI-compatible APIs. Any other model is a plain function. Long pages are split, and lists from each part are merged.
+
+Give your own agent scraping tools, in Claude or OpenAI format, and run the calls it makes:
+
+```js
+import { scrapingTools, toAnthropicTools, runTool } from 'scrapingai';
+
+const tools = scrapingTools(client); // get_page_markdown, scrape_page, extract_links, ...
+// tools: toAnthropicTools(tools) in your Messages API request, then for each tool call:
+const { content, isError } = await runTool(tools, block.name, block.input);
+```
+
+Load pages as chunks for embeddings, shaped like LangChain documents:
+
+```js
+const docs = await client.documents(['https://scrapingsandbox.com'], { chunkTokens: 1000 });
+// [{ pageContent: '...', metadata: { source, chunk, chunks } }]
+```
+
+Guides with full examples: [Use your own model](https://agenty.github.io/scrapingai/ai/own-model), [Agent tools](https://agenty.github.io/scrapingai/ai/agent-tools), [Documents for RAG](https://agenty.github.io/scrapingai/ai/documents) and the [MCP server](https://agenty.github.io/scrapingai/ai/mcp) at `https://api.agenty.ai/mcp`.
 
 ## Screenshots
 
@@ -526,7 +563,7 @@ Only in scrapingai: `pdf()`, `links()`, `redirects()`, `sitemap()`, `emails()`, 
 - [Agenty API reference](https://agenty.com/docs/api) and [all Agenty docs](https://agenty.com/docs)
 - [Online tools](https://agenty.com/tools) built on this API: [website screenshots](https://agenty.com/tools/bulk-website-screenshot), [URL to Markdown](https://agenty.com/tools/bulk-url-to-markdown), [URL to PDF](https://agenty.com/tools/bulk-url-to-pdf), [AI web scraper](https://agenty.com/tools/ai-web-scraper), [link extractor](https://agenty.com/tools/bulk-link-extractor), [redirect checker](https://agenty.com/tools/bulk-redirect-checker) and more
 - [Scraping agents](https://agenty.com/products/scraping-agent) for scheduled, multi-page jobs without code
-- [MCP server](https://agenty.com/mcp) to use the same tools from Claude and other AI assistants
+- [MCP server](https://agenty.github.io/scrapingai/ai/mcp) to use the same tools from Claude, Cursor, VS Code and other AI apps
 - [Pricing](https://agenty.com/pricing)
 
 ## Development

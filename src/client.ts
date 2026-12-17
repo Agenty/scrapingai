@@ -1,3 +1,4 @@
+import { extractWith, type ExtractWithOptions, type ExtractWithResult } from './ai';
 import { ScrapingAIError } from './errors';
 import { pageBody, toExtractFields, toScrapeFields } from './options';
 import type {
@@ -24,6 +25,7 @@ import type {
   TextOptions,
   UrlTarget,
 } from './types';
+import { loadDocuments, type DocumentsOptions, type PageDocument } from './tools';
 
 const DEFAULT_BASE_URL = 'https://api.agenty.ai';
 const DEFAULT_TIMEOUT = 120_000;
@@ -180,6 +182,34 @@ export class ScrapingAI {
     const list = toExtractFields(fields);
     if (list?.length) body.fields = list;
     return this.request<ExtractResult<T>>('/v1/extract', { json: body });
+  }
+
+  /**
+   * Extracts data with your own AI model and key. ScrapingAI loads the page
+   * and turns it into Markdown; your model reads it. Long pages are split,
+   * and lists from every part are merged.
+   *
+   * ```ts
+   * import Anthropic from '@anthropic-ai/sdk';
+   * await client.extractWith(url, {
+   *   model: fromAnthropic(new Anthropic()),
+   *   fields: { name: 'string', price: 'number' },
+   * });
+   * ```
+   */
+  async extractWith<T = Record<string, unknown>>(
+    target: UrlTarget,
+    options: ExtractWithOptions
+  ): Promise<ExtractWithResult<T>> {
+    return extractWith<T>((t, o) => this.markdown(t, o), target, options);
+  }
+
+  /**
+   * Loads pages as Markdown pieces for RAG, shaped like LangChain documents:
+   * `{ pageContent, metadata: { source, chunk, chunks } }`.
+   */
+  async documents(urls: string | string[], options: DocumentsOptions = {}): Promise<PageDocument[]> {
+    return loadDocuments(this, urls, options);
   }
 
   // ---------- screenshot & PDF ----------
