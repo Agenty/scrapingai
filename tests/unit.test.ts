@@ -66,8 +66,43 @@ describe('page options', () => {
       { name: 'session', value: 'abc', url: 'https://scrapingsandbox.com' },
       { name: 'theme', value: 'dark', url: 'https://scrapingsandbox.com' },
     ]);
-    expect(body.viewport.isMobile).toBe(true);
-    expect(body.userAgent).toMatch(/iPhone/);
+    // The API sets the device's viewport and user agent
+    expect(body.device).toBe('mobile');
+    expect(body.viewport).toBeUndefined();
+    expect(body.userAgent).toBeUndefined();
+  });
+
+  it('maps blocking, JavaScript, injection and interception options', async () => {
+    const { client, calls } = mockClient([json({ result: '', meta: {} })]);
+    await client.html('https://example.com', {
+      blockAds: false,
+      blockTrackers: true,
+      blockResources: ['image', 'stylesheet'],
+      blockUrls: ['\\.mp4$'],
+      javascript: false,
+      scripts: [{ content: 'window.x = 1' }],
+      styles: [{ url: 'https://example.com/a.css' }],
+      intercept: [{ pattern: '/api/', response: { body: '{}', contentType: 'application/json' } }],
+      viewport: { width: 1280 },
+    });
+    const body = calls[0].body;
+    expect(body).toMatchObject({
+      blockAds: false,
+      blockTrackers: true,
+      rejectResourceTypes: ['image', 'stylesheet'],
+      rejectRequestPattern: ['\\.mp4$'],
+      setJavaScriptEnabled: false,
+      addScriptTag: [{ content: 'window.x = 1' }],
+      addStyleTag: [{ url: 'https://example.com/a.css' }],
+      requestInterceptors: [{ pattern: '/api/', response: { body: '{}', contentType: 'application/json' } }],
+      viewport: { width: 1280, height: 1080 },
+    });
+  });
+
+  it('loads every resource with blockResources: false', async () => {
+    const { client, calls } = mockClient([json({ result: '', meta: {} })]);
+    await client.html('https://example.com', { blockResources: false });
+    expect(calls[0].body.rejectResourceTypes).toEqual([]);
   });
 
   it('uses wait in ms when no selector is given', async () => {
@@ -136,6 +171,12 @@ describe('files', () => {
     const result = await client.screenshot('https://example.com', { fullPage: false, type: 'png' });
     expect(Array.from(result)).toEqual(Array.from(png));
     expect(calls[0].body.options).toEqual({ fullPage: false, type: 'png' });
+  });
+
+  it('sends element screenshot options', async () => {
+    const { client, calls } = mockClient([new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/webp' } })]);
+    await client.screenshot('https://example.com', { selector: '#chart', scrollPage: true, type: 'webp', quality: 70 });
+    expect(calls[0].body).toMatchObject({ selector: '#chart', scrollPage: true, options: { type: 'webp', quality: 70 } });
   });
 
   it('returns a hosted URL with hosted: true', async () => {

@@ -364,3 +364,7 @@ MigrationBackup/
 # Build output
 dist/
 coverage/
+
+# Docs
+docs/.vitepress/dist/
+docs/.vitepress/cache/

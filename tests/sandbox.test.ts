@@ -73,6 +73,24 @@ describe.skipIf(!apiKey)('scrapingsandbox.com (live)', () => {
     expect(Array.from(png.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });
 
+  it('screenshots one element with selector', async () => {
+    const png = await client.screenshot(SANDBOX, { selector: '.product-card' });
+    expect(Array.from(png.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    // An element, not the 1920 px wide page
+    const width = new DataView(png.buffer, png.byteOffset).getUint32(16);
+    expect(width).toBeLessThan(1000);
+  });
+
+  it('renders on a mobile device with ads blocked and JavaScript injected', async () => {
+    const html = await client.html(SANDBOX, {
+      device: 'mobile',
+      blockAds: true,
+      scripts: [{ content: `document.body.insertAdjacentHTML('beforeend', '<p id="probe">' + screen.width + '</p>')` }],
+      waitFor: '#probe',
+    });
+    expect(html).toContain('<p id="probe">412</p>');
+  });
+
   // it('extracts products with AI', async () => {
   //   const { result } = await client.extract<{ name: string; price: number }>(SANDBOX, {
   //     prompt: 'Extract the first 3 products',

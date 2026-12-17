@@ -32,7 +32,11 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit.test.ts",
     "test:live": "vitest run tests/sandbox.test.ts",
-    "prepublishOnly": "npm run typecheck && npm run build"
+    "prepublishOnly": "npm run typecheck && npm run build",
+    "docs:examples": "tsx docs/scripts/examples.ts",
+    "docs:dev": "npm run docs:examples && vitepress dev docs",
+    "docs:build": "npm run docs:examples -- --check && vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "repository": {
     "type": "git",
@@ -52,7 +56,7 @@
     "llm",
     "ai extraction",
     "screenshot",
-    "pdf",
+    "firecrawl",
     "scrapingbee alternative",
     "agenty"
   ],
@@ -61,11 +65,14 @@
   "bugs": {
     "url": "https://github.com/Agenty/scrapingai/issues"
   },
-  "homepage": "https://github.com/Agenty/scrapingai#readme",
+  "homepage": "https://agenty.com/",
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
-    "vitest": "^3.0.0"
+    "vitepress": "^1.6.4",
+    "vitest": "^3.0.0",
+    "vue": "^3.5.47"
   }
 }

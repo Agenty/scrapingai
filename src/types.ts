@@ -15,6 +15,23 @@ export interface Viewport {
   isLandscape?: boolean;
 }
 
+export type ResourceType =
+  | 'document' | 'stylesheet' | 'image' | 'media' | 'font' | 'script' | 'texttrack'
+  | 'xhr' | 'fetch' | 'prefetch' | 'eventsource' | 'websocket' | 'manifest'
+  | 'signedexchange' | 'ping' | 'cspviolationreport' | 'preflight' | 'other';
+
+export interface InterceptRule {
+  pattern: string;
+  response?: {
+    body: string;
+    /** Default `text/plain` */
+    contentType?: string;
+    headers?: Record<string, string>;
+    /** Default 200 */
+    status?: number;
+  };
+}
+
 export interface Cookie {
   name: string;
   value: string;
@@ -26,7 +43,7 @@ export interface Cookie {
   expires?: number;
   httpOnly?: boolean;
   secure?: boolean;
-  sameSite?: 'Strict' | 'Lax';
+  sameSite?: 'Strict' | 'Lax' | 'None';
 }
 
 /**
@@ -51,8 +68,11 @@ export interface PageOptions {
   /** Referer header sent with the navigation */
   referer?: string;
 
-  /** `desktop` (default) or `mobile`, sets a matching viewport and user agent */
-  device?: 'desktop' | 'mobile';
+  /**
+   * Emulate a device: `desktop` (default), `mobile` (412 x 915, Android Chrome) or
+   * `tablet` (800 x 1280). `viewport` and `userAgent` override its values.
+   */
+  device?: 'desktop' | 'mobile' | 'tablet';
   /** Browser window size. Default 1920 x 1080. */
   viewport?: Partial<Viewport>;
   userAgent?: string;
@@ -66,6 +86,29 @@ export interface PageOptions {
   cookies?: string | Record<string, string> | Cookie[];
   /** HTTP basic authentication */
   auth?: { username: string; password: string };
+
+  /** Block ads (EasyList). Default `true`, `false` for screenshot and pdf. */
+  blockAds?: boolean;
+  /** Block analytics and trackers (EasyPrivacy). Default `true`, `false` for screenshot and pdf. */
+  blockTrackers?: boolean;
+  /**
+   * Resource types not to load. Default `["image", "media", "font"]`, none for screenshot and pdf.
+   * `false` loads everything.
+   */
+  blockResources?: ResourceType[] | false;
+  /** Regular expressions: requests whose URL matches are not loaded */
+  blockUrls?: string[];
+  /** `false` loads the page without running its JavaScript */
+  javascript?: boolean;
+  /** Scripts added to the page after it loads: inline `content` or a `url` */
+  scripts?: { content?: string; url?: string; type?: string }[];
+  /** Stylesheets added to the page after it loads: inline `content` or a `url` */
+  styles?: { content?: string; url?: string }[];
+  /**
+   * Answer requests whose URL matches `pattern` (a regular expression) with `response`,
+   * or abort them when there is no response. Up to 50 rules.
+   */
+  intercept?: InterceptRule[];
 
   /** Any other API body field, sent as is. Use for options this SDK does not wrap yet. */
   extra?: Record<string, unknown>;
@@ -142,12 +185,16 @@ export interface ExtractResult<T = Record<string, unknown>> {
 export interface ScreenshotOptions extends PageOptions {
   /** Capture the whole scrollable page. Default `true`. */
   fullPage?: boolean;
-  /** `png` (default) or `jpeg` */
-  type?: 'png' | 'jpeg';
-  /** JPEG quality, 0 to 100 */
+  /** `png` (default), `jpeg` or `webp` */
+  type?: 'png' | 'jpeg' | 'webp';
+  /** JPEG or WebP quality, 0 to 100 */
   quality?: number;
+  /** Capture only the element matching this CSS selector */
+  selector?: string;
   /** Capture only this area of the page */
   clip?: { x: number; y: number; width: number; height: number };
+  /** Scroll through the page before the capture, so lazy-loaded images appear */
+  scrollPage?: boolean;
   /** Transparent background (PNG) */
   omitBackground?: boolean;
 }

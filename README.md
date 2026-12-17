@@ -10,6 +10,8 @@ Node.js client for the [Agenty](https://agenty.com) web scraping API. Load any p
 - Fully typed, ships ESM and CommonJS builds.
 - Retries rate limits and server errors with backoff, and reports the credits each request costs.
 
+**[Read the full documentation](https://agenty.github.io/scrapingai/)**, with every option and examples in Node.js, cURL and Python.
+
 ## Installation
 
 ```bash
@@ -18,7 +20,7 @@ npm install scrapingai
 
 ## Quick start
 
-Get an API key from [cloud.agenty.com/settings/api-keys](https://cloud.agenty.com/settings/api-keys), then:
+[Sign up for Agenty](https://cloud.agenty.com/signup) to get 1,000 free credits (7-day trial, no credit card), create an API key at [cloud.agenty.com/settings/api-keys](https://cloud.agenty.com/settings/api-keys), then:
 
 ```js
 import { ScrapingAI } from 'scrapingai';
@@ -47,7 +49,7 @@ If you leave out the key, the client reads it from the `AGENTY_API_KEY` environm
 - [PDF](#pdf)
 - [Links, redirects, sitemaps and emails](#links-redirects-sitemaps-and-emails)
 - [Convert documents to Markdown](#convert-documents-to-markdown)
-- [Page options](#page-options): waiting, proxies and geolocation, headers, cookies, device and viewport, HTTP auth, inline HTML
+- [Page options](#page-options): waiting, blocking ads and resources, proxies and geolocation, headers, cookies, device and viewport, HTTP auth, running your own JavaScript, mocking requests, inline HTML
 - [Credits](#credits)
 - [Errors, retries and timeouts](#errors-retries-and-timeouts)
 - [Migrating from ScrapingBee](#migrating-from-scrapingbee)
@@ -172,14 +174,23 @@ const png = await client.screenshot('https://scrapingsandbox.com', {
 await writeFile('page.png', png);
 ```
 
+Capture a single element by CSS selector, such as a chart or a product card:
+
+```js
+const card = await client.screenshot('https://scrapingsandbox.com', {
+  selector: '.product-card',
+});
+```
+
 Other options:
 
 ```js
 await client.screenshot(url, {
-  type: 'jpeg',
-  quality: 80,
+  type: 'webp',                                   // 'png' (default), 'jpeg' or 'webp'
+  quality: 80,                                    // jpeg and webp only
   clip: { x: 0, y: 0, width: 1200, height: 630 }, // capture one area
-  omitBackground: true,                            // transparent PNG background
+  scrollPage: true,                               // scroll first so lazy images load
+  omitBackground: true,                           // transparent PNG background
 });
 ```
 
@@ -270,6 +281,30 @@ await client.html(url, { wait: 3000 }); // or wait a fixed time in ms
 
 `networkidle0` waits until there have been no network connections for 500 ms, `networkidle2` until there have been no more than 2. If you set both `waitFor` and `wait`, `waitFor` is used.
 
+### Blocking ads, trackers and resources
+
+Pages load faster and cleaner without ads, analytics and heavy media. The defaults depend on the method:
+
+| Option | `html`, `text`, `markdown`, `scrape`, `extract`, `links` | `screenshot`, `pdf` |
+| --- | --- | --- |
+| `blockAds` (EasyList) | `true` | `false` |
+| `blockTrackers` (EasyPrivacy) | `true` | `false` |
+| `blockResources` | `['image', 'media', 'font']` | none |
+
+Turn any of them on or off, and block extra URLs by regular expression:
+
+```js
+await client.html(url, {
+  blockAds: false,                        // keep ads, for ad verification
+  blockResources: ['image', 'stylesheet'], // or false to load everything
+  blockUrls: ['\\.mp4$', 'hotjar\\.com'],
+});
+
+await client.screenshot(url, { blockAds: true }); // a screenshot without ad slots
+```
+
+Resource types are Chrome's: `document`, `stylesheet`, `image`, `media`, `font`, `script`, `texttrack`, `xhr`, `fetch`, `prefetch`, `eventsource`, `websocket`, `manifest`, `signedexchange`, `ping`, `cspviolationreport`, `preflight` and `other`.
+
 ### Proxies and geolocation
 
 Route the request through a proxy with `proxy: true`, or pick a country with a 2-letter code to see the page as a visitor from there (local prices, languages, geo-blocked content):
@@ -307,10 +342,19 @@ await client.html(url, {
 
 ### Device and viewport
 
-`device: 'mobile'` sets an iPhone-sized touch viewport and a mobile Safari user agent. Use `viewport` to set the window size yourself (default 1920 x 1080). Any `viewport` or `userAgent` you pass overrides the device defaults.
+`device` emulates a phone or tablet: its screen size, touch support and an Android Chrome user agent, so sites serve their mobile pages.
+
+| `device` | Viewport |
+| --- | --- |
+| `desktop` (default) | 1920 x 1080 |
+| `mobile` | 412 x 915 at 2.625x, touch |
+| `tablet` | 800 x 1280 at 2x, touch |
+
+Use `viewport` to set the window size yourself. A `viewport` or `userAgent` you pass overrides the device's values.
 
 ```js
 await client.screenshot(url, { device: 'mobile' });
+await client.screenshot(url, { device: 'tablet', viewport: { width: 1024, height: 1366 } });
 await client.screenshot(url, { viewport: { width: 1280, height: 720, deviceScaleFactor: 2 } });
 ```
 
@@ -321,6 +365,39 @@ await client.html('https://staging.example.com', {
   auth: { username: 'admin', password: 'secret' },
 });
 ```
+
+### Running your own JavaScript and CSS
+
+`scripts` and `styles` are added to the page after it loads. Combine them with `waitFor` to wait for the result. Use them to click a "Load more" button, dismiss a banner, or expand hidden content before the HTML is captured:
+
+```js
+const html = await client.html('https://scrapingsandbox.com/infinite-scroll', {
+  scripts: [{ content: 'window.scrollTo(0, document.body.scrollHeight)' }],
+  styles: [{ content: '.cookie-banner { display: none !important }' }],
+  wait: 2000,
+});
+```
+
+Each entry takes inline `content` or a `url`. Turn the page's own JavaScript off with `javascript: false`, to see the HTML the server sends:
+
+```js
+const serverHtml = await client.html(url, { javascript: false });
+```
+
+### Mocking requests
+
+`intercept` answers matching requests yourself, or aborts them when a rule has no `response`. `pattern` is a regular expression matched against the request URL. Use it to stub an API the page calls, or to cut out a slow third-party script:
+
+```js
+await client.html(url, {
+  intercept: [
+    { pattern: '/api/recommendations', response: { body: '[]', contentType: 'application/json' } },
+    { pattern: 'chat-widget\\.js$' }, // aborted
+  ],
+});
+```
+
+A page loaded with `intercept` or `proxy` is always rendered on Agenty's own browsers, with no fallback to another provider.
 
 ### Inline HTML
 
@@ -394,7 +471,7 @@ try {
 | 401 | Missing or invalid API key, or the account isn't active |
 | 402 | The plan's page credits are used up |
 | 429 | Too many requests per minute for your plan |
-| 503 | The proxy is temporarily unavailable |
+| 503 | Agenty's browsers are briefly unavailable for a `proxy` or `intercept` request. Retried automatically. |
 | 0 | Network error or client timeout, no response |
 
 The client retries 429, 5xx and network errors twice by default, with exponential backoff, and honors `Retry-After`. Configure retries and timeouts in the constructor:
@@ -428,18 +505,29 @@ Most ScrapingBee parameters map to an option or method here. Parameters marked "
 | `wait_for` | `waitFor` (CSS selectors) |
 | `wait_browser` | `waitUntil` |
 | `window_width`, `window_height` | `viewport: { width, height }` |
-| `device` | `device: 'mobile'` or `'desktop'` |
+| `device` | `device: 'mobile'`, `'tablet'` or `'desktop'` |
+| `block_ads` | `blockAds` (on by default, plus `blockTrackers`) |
+| `block_resources` | `blockResources`, plus `blockUrls` for URL patterns |
+| `js_scenario` `evaluate` | `scripts: [{ content }]`, with `waitFor` or `wait` |
 | `premium_proxy` | `proxy: true` |
 | `country_code` | `country: 'us'` |
 | `forward_headers` | `headers` (no `Spb-` prefix) |
 | `cookies` | `cookies` (string, object or array) |
 | `timeout` | `timeout` (navigation) and the client `timeout` option |
 | `screenshot`, `screenshot_full_page` | `screenshot(url, { fullPage })` |
-| `screenshot_selector` | `screenshot(url, { clip })` with coordinates |
+| `screenshot_selector` | `screenshot(url, { selector })` |
 | `Spb-cost` header | `client.credits.charged` |
-| `js_scenario`, `block_ads`, `block_resources`, `stealth_proxy`, `own_proxy`, `session_id`, `ai_selector`, `tag`, POST/PUT forwarding, Google search | Not available |
+| `js_scenario` step lists (`click`, `fill`, `infinite_scroll`), `stealth_proxy`, `own_proxy`, `session_id`, `ai_selector`, `tag`, POST/PUT forwarding, Google search | Not available |
 
-Only in scrapingai: `pdf()`, `links()`, `redirects()`, `sitemap()`, `emails()`, `parse()`, hosted screenshot and PDF URLs, rendering inline HTML, and proxies at no extra cost.
+Only in scrapingai: `pdf()`, `links()`, `redirects()`, `sitemap()`, `emails()`, `parse()`, request mocking with `intercept`, tracker blocking, tablet emulation, hosted screenshot and PDF URLs, rendering inline HTML, and proxies at no extra cost.
+
+## More from Agenty
+
+- [Agenty API reference](https://agenty.com/docs/api) and [all Agenty docs](https://agenty.com/docs)
+- [Online tools](https://agenty.com/tools) built on this API: [website screenshots](https://agenty.com/tools/bulk-website-screenshot), [URL to Markdown](https://agenty.com/tools/bulk-url-to-markdown), [URL to PDF](https://agenty.com/tools/bulk-url-to-pdf), [AI web scraper](https://agenty.com/tools/ai-web-scraper), [link extractor](https://agenty.com/tools/bulk-link-extractor), [redirect checker](https://agenty.com/tools/bulk-redirect-checker) and more
+- [Scraping agents](https://agenty.com/products/scraping-agent) for scheduled, multi-page jobs without code
+- [MCP server](https://agenty.com/mcp) to use the same tools from Claude and other AI assistants
+- [Pricing](https://agenty.com/pricing)
 
 ## Development
 
@@ -448,7 +536,10 @@ npm install
 npm test               # unit tests, plus live tests when AGENTY_API_KEY is set
 npm run test:live      # live tests against scrapingsandbox.com
 npm run build
+npm run docs:dev       # docs site at http://localhost:5173/scrapingai/
 ```
+
+The docs are a [VitePress](https://vitepress.dev) site in `docs/`. Code examples are generated from the SDK: write the Node.js call in an `<!-- example: {...} -->` marker and run `npm run docs:examples` to fill in the Node.js, cURL and Python tabs. CI fails when an example is out of date. Every push to `main` that changes `docs/` deploys the site to GitHub Pages.
 
 Every push to `main` that changes `src/` or `package.json` publishes to npm. If the version in `package.json` is already on npm, the workflow bumps the patch version, commits it, tags it and publishes. To release a minor or major version, change the version in `package.json` yourself, or run the "Publish to npm" workflow by hand and pick the bump.
 
