@@ -58,15 +58,16 @@ Every endpoint takes a `POST` with a JSON body, and answers with JSON, or with t
 
 - [JavaScript rendering and waiting](/reference/browser) for dynamic pages.
 - [Scraping with CSS selectors](/reference/scrape) and [AI extraction](/reference/extract) to get structured data.
+- [Use your own AI model](/ai/own-model), [agent tools](/ai/agent-tools) and the [MCP server](/ai/mcp) to build with LLMs.
 - [Proxies and geolocation](/reference/proxies) for sites that block or localize.
 - [Credits](/guide/credits) to see what each request costs.
-- [Migrating from ScrapingBee](/guide/scrapingbee) if you're switching.
+- [Migrating from ScrapingBee](/migration/scrapingbee) if you're switching.
 
 ## More from Agenty
 
 - [Agenty API reference](https://agenty.com/docs/api): the OpenAPI reference for every endpoint.
 - [Scraping agents](https://agenty.com/docs/scraping-agent): scheduled, multi-page scraping jobs with exports, without code.
 - [Change detection](https://agenty.com/docs/change-detection-api): get alerts when a page changes.
-- [MCP server](https://agenty.com/mcp): use these tools from Claude and other AI assistants.
+- [MCP server](/ai/mcp): use these tools from Claude and other AI assistants.
 - [Free online tools](https://agenty.com/tools): screenshots, HTML, Markdown and PDF for lists of URLs, in your browser.
 - [All Agenty docs](https://agenty.com/docs)

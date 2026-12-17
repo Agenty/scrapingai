@@ -21,7 +21,6 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Reference', link: '/reference/browser' },
-      { text: 'Migrate from ScrapingBee', link: '/guide/scrapingbee' },
       {
         text: 'Agenty',
         items: [
@@ -43,7 +42,15 @@ export default defineConfig({
           { text: 'Client options', link: '/guide/client' },
           { text: 'Credits', link: '/guide/credits' },
           { text: 'Errors and retries', link: '/guide/errors' },
-          { text: 'Migrate from ScrapingBee', link: '/guide/scrapingbee' },
+        ],
+      },
+      {
+        text: 'AI',
+        items: [
+          { text: 'Use your own model', link: '/ai/own-model' },
+          { text: 'Agent tools', link: '/ai/agent-tools' },
+          { text: 'Documents for RAG', link: '/ai/documents' },
+          { text: 'MCP server', link: '/ai/mcp' },
         ],
       },
       section('Headless browser', '/reference/browser', [
@@ -123,6 +130,11 @@ export default defineConfig({
         ['Emails', 'emails'],
         ['Documents to Markdown', 'parse'],
       ]),
+      {
+        text: 'Migration',
+        collapsed: false,
+        items: [{ text: 'From ScrapingBee', link: '/migration/scrapingbee' }],
+      },
     ],
 
     socialLinks: [

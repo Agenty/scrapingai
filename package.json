@@ -30,7 +30,7 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:unit": "vitest run tests/unit.test.ts",
+    "test:unit": "vitest run tests/unit.test.ts tests/ai.test.ts",
     "test:live": "vitest run tests/sandbox.test.ts",
     "prepublishOnly": "npm run typecheck && npm run build",
     "docs:examples": "tsx docs/scripts/examples.ts",
