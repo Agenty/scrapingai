@@ -191,8 +191,10 @@ export class ScrapingAI {
     target: Target,
     options: ScreenshotOptions & { hosted?: boolean } = {}
   ): Promise<Uint8Array | HostedFile> {
-    const { fullPage, type, quality, clip, omitBackground, hosted, ...pageOptions } = options;
+    const { fullPage, type, quality, clip, omitBackground, selector, scrollPage, hosted, ...pageOptions } = options;
     const body = pageBody(target, pageOptions);
+    if (selector) body.selector = selector;
+    if (scrollPage !== undefined) body.scrollPage = scrollPage;
     const shot: Record<string, unknown> = {};
     if (fullPage !== undefined) shot.fullPage = fullPage;
     if (type) shot.type = type;

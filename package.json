@@ -52,7 +52,7 @@
     "llm",
     "ai extraction",
     "screenshot",
-    "pdf",
+    "firecrawl",
     "scrapingbee alternative",
     "agenty"
   ],
@@ -61,7 +61,7 @@
   "bugs": {
     "url": "https://github.com/Agenty/scrapingai/issues"
   },
-  "homepage": "https://github.com/Agenty/scrapingai#readme",
+  "homepage": "https://agenty.com/",
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsup": "^8.3.5",

@@ -5,19 +5,7 @@ import type {
   ScrapeField,
   ScrapeRules,
   Target,
-  Viewport,
 } from './types';
-
-const MOBILE_VIEWPORT: Viewport = {
-  width: 390,
-  height: 844,
-  deviceScaleFactor: 3,
-  isMobile: true,
-  hasTouch: true,
-};
-
-const MOBILE_USER_AGENT =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 type Body = Record<string, unknown>;
 
@@ -90,15 +78,9 @@ export const pageBody = (target: Target, options: PageOptions = {}): Body => {
     body.goToOptions = goToOptions;
   }
 
-  const mobile = options.device === 'mobile';
-  if (mobile || options.viewport) {
-    body.viewport = {
-      ...(mobile ? MOBILE_VIEWPORT : { width: 1920, height: 1080 }),
-      ...options.viewport,
-    };
-  }
+  if (options.device) body.device = options.device;
+  if (options.viewport) body.viewport = { width: 1920, height: 1080, ...options.viewport };
   if (options.userAgent) body.userAgent = options.userAgent;
-  else if (mobile) body.userAgent = MOBILE_USER_AGENT;
 
   if (options.headers && Object.keys(options.headers).length) {
     body.setExtraHTTPHeaders = options.headers;
@@ -106,6 +88,15 @@ export const pageBody = (target: Target, options: PageOptions = {}): Body => {
   const cookies = toCookies(options.cookies, url);
   if (cookies?.length) body.cookies = cookies;
   if (options.auth) body.authenticate = options.auth;
+
+  if (options.blockAds !== undefined) body.blockAds = options.blockAds;
+  if (options.blockTrackers !== undefined) body.blockTrackers = options.blockTrackers;
+  if (options.blockResources !== undefined) body.rejectResourceTypes = options.blockResources || [];
+  if (options.blockUrls?.length) body.rejectRequestPattern = options.blockUrls;
+  if (options.javascript !== undefined) body.setJavaScriptEnabled = options.javascript;
+  if (options.scripts?.length) body.addScriptTag = options.scripts;
+  if (options.styles?.length) body.addStyleTag = options.styles;
+  if (options.intercept?.length) body.requestInterceptors = options.intercept;
 
   return { ...body, ...options.extra };
 };
