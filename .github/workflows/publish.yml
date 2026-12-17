@@ -1,0 +1,76 @@
+name: Publish to npm
+
+# Every push to main that changes the package publishes a new version:
+# - if package.json has a version that is not on npm yet, that version is published
+# - otherwise the patch version is bumped (1.2.3 -> 1.2.4), committed, tagged and published
+# Run it by hand to bump minor or major instead.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsup.config.ts'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump when the current version is already published
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+
+      - name: Pick version
+        id: version
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          CURRENT=$(node -p "require('./package.json').version")
+          if npm view "$NAME@$CURRENT" version >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            npm version "${{ inputs.bump || 'patch' }}" --no-git-tag-version
+            NEXT=$(node -p "require('./package.json').version")
+            git commit -am "release: v$NEXT [skip ci]"
+            git tag "v$NEXT"
+            git push origin HEAD:${{ github.ref_name }} --follow-tags
+            echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+          else
+            git tag "v$CURRENT" && git push origin "v$CURRENT" || true
+            echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: GitHub release
+        run: gh release create "v${{ steps.version.outputs.version }}" --generate-notes || true
+        env:
+          GH_TOKEN: ${{ github.token }}
