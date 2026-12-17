@@ -45,7 +45,7 @@ If you leave out the key, the client reads it from the `AGENTY_API_KEY` environm
 - [Text and Markdown](#text-and-markdown)
 - [Scrape with CSS selectors](#scrape-with-css-selectors)
 - [Extract data with AI](#extract-data-with-ai)
-- [Use your own AI model, agent tools and RAG](#use-your-own-ai-model-agent-tools-and-rag)
+- [Build with AI](#build-with-ai): your own model and key, agent tools, documents for RAG, MCP server
 - [Screenshots](#screenshots)
 - [PDF](#pdf)
 - [Links, redirects, sitemaps and emails](#links-redirects-sitemaps-and-emails)
@@ -161,41 +161,262 @@ const { result } = await client.extract('https://scrapingsandbox.com', {
 
 Fields can also be objects: `{ price: { type: 'number', description: 'Price in USD without the currency sign' } }`. When a long list doesn't fit in one answer, the API returns the complete items it has and sets `truncated: true`.
 
-## Use your own AI model, agent tools and RAG
+## Build with AI
 
-`extractWith()` does the same extraction with your own model and key. ScrapingAI loads the page and turns it into Markdown; your model reads it. It costs 5 credits, and your provider bills the model call.
+ScrapingAI loads pages in a real browser and hands them to your AI in the shape it needs. You can:
+
+- extract data with your own model and API key,
+- give your own agent scraping tools,
+- load pages as chunks for RAG,
+- or connect AI apps to the Agenty MCP server.
+
+### Use your own AI model
+
+`extractWith()` extracts structured data with your own model and key. ScrapingAI turns the page into Markdown, and your model reads it and returns JSON. Use it to pick the model, keep AI spend on your own provider account, run a local model, or use a provider your company already approved. Your model key stays in your code; only the page request goes to Agenty.
 
 ```js
 import Anthropic from '@anthropic-ai/sdk';
-import OpenAI from 'openai';
-import { fromAnthropic, fromOpenAI } from 'scrapingai';
+import { ScrapingAI, fromAnthropic } from 'scrapingai';
+
+const client = new ScrapingAI();
 
 const { result } = await client.extractWith('https://scrapingsandbox.com', {
-  model: fromAnthropic(new Anthropic()), // or fromOpenAI(new OpenAI(), { model: '...' })
+  model: fromAnthropic(new Anthropic()),
+  prompt: 'The first 5 products',
   fields: { name: 'string', price: 'number' },
+});
+// [{ name: '...', price: 29.99 }, ...]
+```
+
+Each call costs 5 credits for the Markdown, and your provider bills the model call. `extract()` costs 10 credits with Agenty's model included.
+
+| Option | Description |
+| --- | --- |
+| `model` | Required. `fromAnthropic()`, `fromOpenAI()` or your own function. |
+| `prompt` | What to extract, in plain words. |
+| `fields` | Fields of each item, the same shorthand as `extract()`. The result is a list. |
+| `schema` | Your own JSON Schema for the answer, in place of `fields`. |
+| `maxTokens` | Most page tokens sent in one model call. Longer pages are split. Default `100000`. |
+| `concurrency` | Model calls running at the same time for a split page. Default `3`. |
+
+It also takes the Markdown options and every [page option](#page-options), such as `country`, `waitFor` or `blockAds`. The result has `url`, `result`, `chunks` (how many parts the page was split into) and `tokens` (estimated page tokens sent).
+
+**Claude.** Pass your [Anthropic SDK](https://www.npmjs.com/package/@anthropic-ai/sdk) client to `fromAnthropic()`. It uses structured outputs, so the answer always matches your fields or schema. The default model is `claude-opus-5-5`. Server-side fallbacks are on by default: when the model declines a request, the Claude API runs it again on a fallback model in the same call. Amazon Bedrock, Vertex AI and Microsoft Foundry don't support fallbacks, so set `fallbacks: false` there.
+
+```js
+const model = fromAnthropic(new Anthropic(), {
+  model: 'claude-opus-5-5',                      // the default
+  maxTokens: 16000,                              // most output tokens, the default
+  params: { output_config: { effort: 'low' } }, // any other Messages API parameters
 });
 ```
 
-`fromOpenAI()` also works with Gemini, OpenRouter, Groq, Ollama and other OpenAI-compatible APIs. Any other model is a plain function. Long pages are split, and lists from each part are merged.
-
-Give your own agent scraping tools, in Claude or OpenAI format, and run the calls it makes:
+**OpenAI and compatible APIs.** `fromOpenAI()` works with the [OpenAI SDK](https://www.npmjs.com/package/openai) and any API that follows its Chat Completions format. Point `baseURL` at the provider:
 
 ```js
-import { scrapingTools, toAnthropicTools, runTool } from 'scrapingai';
+import OpenAI from 'openai';
+import { fromOpenAI } from 'scrapingai';
 
-const tools = scrapingTools(client); // get_page_markdown, scrape_page, extract_links, ...
-// tools: toAnthropicTools(tools) in your Messages API request, then for each tool call:
-const { content, isError } = await runTool(tools, block.name, block.input);
+const model = fromOpenAI(new OpenAI(), { model: 'your-model' });
+
+// Ollama on your machine
+const local = fromOpenAI(new OpenAI({ baseURL: 'http://localhost:11434/v1', apiKey: 'ollama' }), {
+  model: 'llama3.1',
+});
 ```
 
-Load pages as chunks for embeddings, shaped like LangChain documents:
+| Provider | `baseURL` |
+| --- | --- |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| OpenRouter | `https://openrouter.ai/api/v1` |
+| Groq | `https://api.groq.com/openai/v1` |
+| Ollama | `http://localhost:11434/v1` |
+| vLLM | your server, e.g. `http://localhost:8000/v1` |
+
+`fromOpenAI()` asks for a strict JSON Schema answer. If your provider only supports JSON mode, set `responseFormat: 'json_object'`.
+
+**Any other model.** A model is a function that gets `{ system, prompt, schema, schemaName }` and returns the answer, as JSON text or a parsed value. `prompt` holds your task, the page URL and the page Markdown. `schema` is missing when you gave only a prompt. For example, with the [Vercel AI SDK](https://ai-sdk.dev) and any of its providers:
 
 ```js
-const docs = await client.documents(['https://scrapingsandbox.com'], { chunkTokens: 1000 });
-// [{ pageContent: '...', metadata: { source, chunk, chunks } }]
+import { generateObject, jsonSchema } from 'ai';
+import { openai } from '@ai-sdk/openai';
+
+const model = async ({ system, prompt, schema }) => {
+  const { object } = await generateObject({
+    model: openai('your-model'),
+    system,
+    prompt,
+    schema: jsonSchema(schema ?? { type: 'object' }),
+  });
+  return object;
+};
 ```
 
-Guides with full examples: [Use your own model](https://agenty.github.io/scrapingai/ai/own-model), [Agent tools](https://agenty.github.io/scrapingai/ai/agent-tools), [Documents for RAG](https://agenty.github.io/scrapingai/ai/documents) and the [MCP server](https://agenty.github.io/scrapingai/ai/mcp) at `https://api.agenty.ai/mcp`.
+ScrapingAI parses a text answer for you. It strips code fences and, when a long list was cut off, keeps every complete item and sets `truncated: true`.
+
+**Your own schema.** Pass a JSON Schema in `schema` for nested data or a single object. With Zod 4, convert yours with `z.toJSONSchema()` and parse the result for typed output:
+
+```js
+import { z } from 'zod';
+
+const Page = z.object({
+  title: z.string(),
+  products: z.array(z.object({ name: z.string(), price: z.number() })),
+});
+
+const { result } = await client.extractWith('https://scrapingsandbox.com', {
+  model,
+  prompt: 'The page title and every product',
+  schema: z.toJSONSchema(Page),
+});
+const page = Page.parse(result);
+```
+
+**Long pages.** A page longer than `maxTokens` is split at headings, then at paragraphs. With `fields`, each part goes to the model and the lists are merged, with duplicates removed. With `schema` or a prompt alone, the answer needs the whole page, so only the first part is sent and the result has `truncated: true`; raise `maxTokens` if your model's context window allows it. To send fewer tokens on any page, drop more of it with `ignoreTags`, and use `waitFor` to make sure the content you want has loaded.
+
+The helpers are exported for your own pipeline too: `chunkMarkdown(markdown, { maxTokens })`, `estimateTokens(text)`, `parseJson(text)` and `fieldsToJsonSchema(fields)`.
+
+### Agent tools
+
+`scrapingTools()` turns ScrapingAI into tools for your own agent. Your model decides when to read a page, follow links or take a screenshot. The tools run on Agenty with your ScrapingAI key, and your model runs on your own provider account.
+
+| Tool | What it does | Credits |
+| --- | --- | --- |
+| `get_page_markdown` | Loads a page in a browser and returns its main content as Markdown | 5 |
+| `scrape_page` | Extracts values with CSS selectors, e.g. `{ "title": "h1", "prices": ".price[]" }` | 5 |
+| `extract_links` | Lists the links on a page with their anchor text | 5 |
+| `capture_screenshot` | Takes a screenshot and returns a public URL of the image | 5 |
+| `get_sitemap_urls` | Lists the page URLs in a site's sitemap | 1 |
+| `extract_data` | Extracts JSON with Agenty's AI from a prompt. Not included by default. | 10 |
+
+Every page tool takes an optional `country` to load the page through a proxy in that country. `scrapingTools(client, { tools, maxTokens })` picks the tools to include and caps the page text one call returns (default 25,000 tokens; the rest is cut with a note telling the model).
+
+- `toAnthropicTools(tools)` and `toOpenAITools(tools)` convert the tools to each API's format.
+- `runTool(tools, name, input)` runs a call your model made and returns `{ content, isError }`. It never throws. Errors come back as text, so the model can try something else.
+- `input` can be an object (Claude) or a JSON string (OpenAI).
+
+A tool loop with Claude: send the tools, run each tool call, send the results back, and stop when Claude answers without calling a tool.
+
+```js
+import Anthropic from '@anthropic-ai/sdk';
+import { ScrapingAI, scrapingTools, toAnthropicTools, runTool } from 'scrapingai';
+
+const anthropic = new Anthropic();
+const tools = scrapingTools(new ScrapingAI());
+const messages = [
+  { role: 'user', content: 'What are the three cheapest products on https://scrapingsandbox.com?' },
+];
+
+while (true) {
+  const response = await anthropic.beta.messages.create({
+    model: 'claude-opus-5-5',
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'], // leave these two lines out on
+    fallbacks: 'default',                       // Bedrock, Vertex AI and Foundry
+    tools: toAnthropicTools(tools),
+    messages,
+  });
+  messages.push({ role: 'assistant', content: response.content });
+
+  if (response.stop_reason !== 'tool_use') {
+    for (const block of response.content) if (block.type === 'text') console.log(block.text);
+    break;
+  }
+
+  // Run every tool call, then send all results back in one message
+  const results = [];
+  for (const block of response.content) {
+    if (block.type !== 'tool_use') continue;
+    const { content, isError } = await runTool(tools, block.name, block.input);
+    results.push({ type: 'tool_result', tool_use_id: block.id, content, is_error: isError });
+  }
+  messages.push({ role: 'user', content: results });
+}
+```
+
+With OpenAI, send `toOpenAITools(tools)`, and answer each `message.tool_calls` entry with `runTool(tools, call.function.name, call.function.arguments)` as a `{ role: 'tool', tool_call_id, content }` message. With the Vercel AI SDK, wrap each tool and let `generateText` run the loop:
+
+```js
+import { generateText, jsonSchema, stepCountIs, tool } from 'ai';
+
+const aiTools = Object.fromEntries(
+  scrapingTools(client).map((t) => [
+    t.name,
+    tool({ description: t.description, inputSchema: jsonSchema(t.inputSchema), execute: t.execute }),
+  ])
+);
+const { text } = await generateText({ model, tools: aiTools, stopWhen: stepCountIs(10), prompt: '...' });
+```
+
+Every tool call is a ScrapingAI request, and every page your model reads adds tokens to your provider bill. Lower `maxTokens`, leave out tools your agent doesn't need, and cap the number of loop turns.
+
+### Documents for RAG
+
+`client.documents(urls)` loads pages as Markdown and splits them into chunks for embeddings. Chunks are split at headings first, then at paragraphs, so a section stays together when it fits. Each chunk has the shape of a LangChain document. Each page costs 5 credits.
+
+```js
+const docs = await client.documents(['https://scrapingsandbox.com', 'https://scrapingsandbox.com/data-table'], {
+  chunkTokens: 1000, // most tokens in one chunk, the default
+  concurrency: 3,    // pages loaded at the same time, the default
+});
+// [{ pageContent: '## ...', metadata: { source: 'https://scrapingsandbox.com', chunk: 1, chunks: 4 } }, ...]
+
+// LangChain
+import { Document } from '@langchain/core/documents';
+await vectorStore.addDocuments(docs.map((doc) => new Document(doc)));
+
+// LlamaIndex
+import { Document as LlamaDocument } from 'llamaindex';
+const nodes = docs.map((doc) => new LlamaDocument({ text: doc.pageContent, metadata: doc.metadata }));
+```
+
+For a whole site, read the URLs with `client.sitemap(url)`, filter the list, then pass it to `documents()`.
+
+### MCP server
+
+Agenty's MCP server gives AI apps the same scraping tools with no code, at `https://api.agenty.ai/mcp` (streamable HTTP). Sign in with your Agenty account when the app asks, or send your API key as a Bearer token. Calls use the same credits as the API.
+
+It has `get_page_markdown`, `get_page_html`, `scrape_page`, `extract_data`, `extract_links`, `capture_screenshot`, `generate_pdf`, `get_accessibility_snapshot`, `trace_redirects`, `get_sitemap_urls` and `find_emails`, plus tools for Agenty's scraping agents and ready-made datasets.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http agenty https://api.agenty.ai/mcp \
+  --header "Authorization: Bearer YOUR-API-KEY"
+```
+
+In Claude, open Settings, then Connectors, and add a custom connector with the URL. In Cursor, add it to `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "agenty": {
+      "url": "https://api.agenty.ai/mcp",
+      "headers": { "Authorization": "Bearer YOUR-API-KEY" }
+    }
+  }
+}
+```
+
+In VS Code, use `.vscode/mcp.json` with `"servers"` in place of `"mcpServers"`, and add `"type": "http"` to the server.
+
+From the Claude API, the [MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) connects to the server for you, so Claude calls the tools without a loop in your code:
+
+```js
+const response = await anthropic.beta.messages.create({
+  model: 'claude-opus-5-5',
+  max_tokens: 16000,
+  betas: ['mcp-client-2025-11-20', 'server-side-fallback-2026-07-01'],
+  fallbacks: 'default',
+  mcp_servers: [
+    { type: 'url', url: 'https://api.agenty.ai/mcp', name: 'agenty', authorization_token: process.env.AGENTY_API_KEY },
+  ],
+  tools: [{ type: 'mcp_toolset', mcp_server_name: 'agenty' }],
+  messages: [{ role: 'user', content: 'What are the three cheapest products on https://scrapingsandbox.com?' }],
+});
+```
+
+More examples in the docs: [Use your own model](https://agenty.github.io/scrapingai/ai/own-model), [Agent tools](https://agenty.github.io/scrapingai/ai/agent-tools), [Documents for RAG](https://agenty.github.io/scrapingai/ai/documents) and [MCP server](https://agenty.github.io/scrapingai/ai/mcp).
 
 ## Screenshots
 
