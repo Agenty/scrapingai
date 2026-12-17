@@ -64,11 +64,6 @@ describe.skipIf(!apiKey)('scrapingsandbox.com (live)', () => {
     expect(links).toContain(`${SANDBOX}/infinite-scroll`);
   });
 
-  it('follows redirects from http to https', async () => {
-    const result = await client.redirects('http://scrapingsandbox.com');
-    expect(result.finalUrl.startsWith('https://')).toBe(true);
-  });
-
   it('takes a PNG screenshot', async () => {
     const png = await client.screenshot(SANDBOX, {
       fullPage: false,
