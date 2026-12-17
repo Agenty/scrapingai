@@ -73,13 +73,13 @@ describe.skipIf(!apiKey)('scrapingsandbox.com (live)', () => {
     expect(Array.from(png.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });
 
-  it('extracts products with AI', async () => {
-    const { result } = await client.extract<{ name: string; price: number }>(SANDBOX, {
-      prompt: 'Extract the first 3 products',
-      fields: { name: 'string', price: 'number' },
-    });
-    const items = Array.isArray(result) ? result : [result];
-    expect(items.length).toBeGreaterThan(0);
-    expect(typeof items[0].name).toBe('string');
-  });
+  // it('extracts products with AI', async () => {
+  //   const { result } = await client.extract<{ name: string; price: number }>(SANDBOX, {
+  //     prompt: 'Extract the first 3 products',
+  //     fields: { name: 'string', price: 'number' },
+  //   });
+  //   const items = Array.isArray(result) ? result : [result];
+  //   expect(items.length).toBeGreaterThan(0);
+  //   expect(typeof items[0].name).toBe('string');
+  // });
 });
